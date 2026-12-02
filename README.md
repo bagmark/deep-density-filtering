@@ -37,11 +37,11 @@ modify method parameters, problem setup and evaluation in the .py file. The chos
 
 #### Problem Specification
 
-Problems, e.g., OU, Bistable, Lorenz-96 are specified in the problems folder. Each problem is a child of the parent class in problems/problem.py. New problems should implement the same methods and overwrite empty ones. 
+Problems, e.g., OU, Bistable, Lorenz-63, Lorenz-96 are specified in the problems folder. Each problem is a child of the parent class in problems/problem.py. New problems should implement the same methods and overwrite empty ones. 
 
 #### Benchmarking
 
-Implementations of the Ensemble Kalman Filter (EnKF), bootstrap Particle Filter (PF), Extended Kalman Filter (EKF) and standard Kalman Filter (KF) can be found in the benchmark_filters folder. See reference usage of these in the test_*.py files. 
+Implementations of the Ensemble Kalman Filter (EnKF), bootstrap Particle Filter (PF), Extended Kalman Filter (EKF), standard Kalman Filter (KF), Localized PF (LPF) and Localized EnKF (LEnkF) can be found in the benchmark_filters folder. See reference usage of these in the test_*.py files. 
 
 ## Used Libraries
 
