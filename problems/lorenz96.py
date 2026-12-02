@@ -87,18 +87,17 @@ class Lorenz96(Problem):
         return H.unsqueeze(0).expand(B, *H.shape)
 
     def sample_p0(self, N_simulations, device):
-        return torch.randn((N_simulations, self.state_dim), device=device) + self.F
+        return torch.randn((N_simulations, self.state_dim), device=device) + self.F.to(device)
 
     def sample_q0(self, N_simulations, device):
-        samples = 1*torch.randn((N_simulations, self.state_dim), device=device) + self.F
-        return samples
+        return torch.randn((N_simulations, self.state_dim), device=device) + self.F.to(device)
 
     def p0(self, x):
         """
         x: (B, d)
         """
         P0 = torch.eye(self.state_dim, dtype=x.dtype, device=x.device)
-        m0 = torch.zeros(self.state_dim, dtype=x.dtype, device=x.device) + self.F
+        m0 = torch.zeros(self.state_dim, dtype=x.dtype, device=x.device) + self.F.to(x.device)
         mvn = torch.distributions.MultivariateNormal(loc=m0, covariance_matrix=P0)
         likelihood = torch.exp(mvn.log_prob(x))
         return likelihood.unsqueeze(1)
@@ -108,7 +107,7 @@ class Lorenz96(Problem):
         x: (B, d)
         """
         P0 = torch.eye(self.state_dim, dtype=x.dtype, device=x.device)
-        m0 = torch.zeros(self.state_dim, dtype=x.dtype, device=x.device) + self.F
+        m0 = torch.zeros(self.state_dim, dtype=x.dtype, device=x.device) + self.F.to(x.device)
         mvn = torch.distributions.MultivariateNormal(loc=m0, covariance_matrix=P0)
         loglikelihood = mvn.log_prob(x)
 
@@ -117,18 +116,16 @@ class Lorenz96(Problem):
     def p0_grad(self, x):
 
         P0_inv = torch.eye(self.state_dim, device=x.device)
-        m0 = torch.zeros((x.shape[0], self.state_dim), device=x.device) + self.F
+        m0 = torch.zeros((x.shape[0], self.state_dim), device=x.device) + self.F.to(x.device)
         likelihood = self.p0(x)
         gradient = (-torch.matmul(P0_inv, (x - m0).t()) * likelihood.t()).t()
         return gradient
     
     def log_p0_grad(self, x):
 
-        P0 = torch.eye(self.state_dim)
-        m0 = torch.zeros(self.state_dim)
-        m0 = m0.unsqueeze(0).repeat(x.shape[0], 1)
-
-        gradient = (-torch.matmul(torch.linalg.inv(P0), (x - m0).t())).t()
+        P0_inv = torch.eye(self.state_dim, device=x.device)
+        m0 = torch.zeros((x.shape[0], self.state_dim), device=x.device) + self.F.to(x.device)
+        gradient = (-torch.matmul(P0_inv, (x - m0).t())).t()
         return gradient
 
     def get_prior_moments(self, device):
