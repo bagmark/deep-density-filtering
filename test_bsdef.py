@@ -60,7 +60,7 @@ normalizer_params = {
 tester_params = {
     'model_folder': "Test_bsdef",
     'save_folder': "Test_bsdef", # Where to save results
-    'metrics': ["MAE", "FME", "KLD"], # MAE, FME, LinfLinf, L2Linf, KLD, NLL
+    'metrics': ["MSE", "FME", "KLD"], # MSE, FME, LinfLinf, L2Linf, KLD, NLL
     'n_samples': 5*10 ** 0, 
     "Grid-based": True, # How to calculate metrics
     "Integration range": [-5, 5], # grid-based evaluation

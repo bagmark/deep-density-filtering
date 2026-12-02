@@ -103,7 +103,7 @@ normalizer_params = {
 tester_params = {
     'model_folder': "Test_logbsdef",
     'save_folder': "Test_logbsdef", # Where to save results
-    'metrics': ["MAE", "FME", "KLD", "NLL"], # MAE, FME, LinfLinf, L2Linf, KLD, NLL
+    'metrics': ["MSE", "FME", "KLD", "NLL"], # MSE, FME, LinfLinf, L2Linf, KLD, NLL
     'n_samples': 1*10 ** 2, 
     "Grid-based": False, # How to calculate metrics
     "Integration range": [-5, 5], # grid-based evaluation

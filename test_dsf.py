@@ -54,7 +54,7 @@ normalizer_params = {
 tester_params = {
     'model_folder': "Test_dsf",
     'save_folder': "Test_dsf",
-    'metrics': ["MAE", "FME", "KLD"], # MAE, FME, LinfLinf, L2Linf, KLD, NLL
+    'metrics': ["MSE", "FME", "KLD"], # MSE, FME, LinfLinf, L2Linf, KLD, NLL
     'n_samples': 1 * 10 ** 1, 
     "Grid-based": True,
     "Integration range": [-10, 10], # grid-based evaluation

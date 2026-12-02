@@ -60,8 +60,8 @@ class MetricEvaluator:
             if self.grid_based:
                 raise ValueError("NLL is only implemented using grid-free evaluation.")
 
-        if "MAE" in self.metrics_to_calculate: # Reference only for MAE and NLL
-            self.metrics["MAE"]['reference'] = torch.zeros(self.n_obs)
+        if "MSE" in self.metrics_to_calculate: # Reference only for MSE and NLL
+            self.metrics["MSE"]['reference'] = torch.zeros(self.n_obs)
         if "NLL" in self.metrics_to_calculate:
             self.metrics["NLL"]['reference'] = torch.zeros(self.n_obs)
 
@@ -95,15 +95,15 @@ class MetricEvaluator:
                     filter.build_kdes()
 
             self.reference_filter.filter(Yi)
-            if isinstance(self.reference_filter, ParticleFilter) or isinstance(filter, EnsembleKalmanFilter):
+            if isinstance(self.reference_filter, ParticleFilter) or isinstance(self.reference_filter, EnsembleKalmanFilter):
                 self.reference_filter.build_kdes()
 
-            if "MAE" in self.metrics_to_calculate or "FME" in self.metrics_to_calculate:
+            if "MSE" in self.metrics_to_calculate or "FME" in self.metrics_to_calculate:
                 reference_filter_means = self.reference_filter.get_filter_means(Yi, device=X.device)
 
             states = X[i, self.reference_obs_indices, :]
-            if "MAE" in self.metrics_to_calculate:
-                self.metrics["MAE"]['reference'] += torch.norm(reference_filter_means - states, dim=1, p=2) / n_samples
+            if "MSE" in self.metrics_to_calculate:
+                self.metrics["MSE"]['reference'] += torch.sum((reference_filter_means - states) ** 2, dim=1) / n_samples
 
             if "KLD" in self.metrics_to_calculate or "LinfLinf" in self.metrics_to_calculate or "L2Linf" in self.metrics_to_calculate:
                 pdfs_reference, _ = self.reference_filter.get_filter_pdfs(Yi, X.device, self.min_value_integration, self.max_value_integration, self.points_per_dim)
@@ -112,8 +112,8 @@ class MetricEvaluator:
  
                 filter_means = filter.get_filter_means(Yi, device=X.device)
                 
-                if "MAE" in self.metrics_to_calculate:
-                    self.metrics["MAE"][filter_name] += torch.norm(filter_means - states, dim=1, p=2) / n_samples
+                if "MSE" in self.metrics_to_calculate:
+                    self.metrics["MSE"][filter_name] += torch.sum((filter_means - states) ** 2, dim=1) / n_samples
 
                 if "FME" in self.metrics_to_calculate:
                     self.metrics["FME"][filter_name] += torch.norm(filter_means - reference_filter_means, dim=1, p=2) / n_samples
@@ -166,12 +166,12 @@ class MetricEvaluator:
             if isinstance(self.reference_filter, ParticleFilter) or isinstance(self.reference_filter, EnsembleKalmanFilter):
                 self.reference_filter.build_kdes()
 
-            if "MAE" in self.metrics_to_calculate or "FME" in self.metrics_to_calculate:
+            if "MSE" in self.metrics_to_calculate or "FME" in self.metrics_to_calculate:
                 reference_filter_means = self.reference_filter.get_filter_means(Yi, X.device)
 
             states = X[i, self.reference_obs_indices, :]
-            if "MAE" in self.metrics_to_calculate:
-                self.metrics["MAE"]['reference'] += torch.norm(reference_filter_means - states, dim=1, p=2) / n_samples
+            if "MSE" in self.metrics_to_calculate:
+                self.metrics["MSE"]['reference'] += torch.sum((reference_filter_means - states) ** 2, dim=1) / n_samples
 
             if "NLL" in self.metrics_to_calculate:
                 NLLs_reference = torch.zeros(self.n_obs)
@@ -197,8 +197,8 @@ class MetricEvaluator:
                 else: 
                     filter_means = filter.get_filter_means(Yi, X.device)
 
-                if "MAE" in self.metrics_to_calculate:
-                    self.metrics["MAE"][filter_name] += torch.norm(filter_means - states, dim=1, p=2) / n_samples
+                if "MSE" in self.metrics_to_calculate:
+                    self.metrics["MSE"][filter_name] += torch.sum((filter_means - states) ** 2, dim=1) / n_samples
 
                 if "FME" in self.metrics_to_calculate:
                     self.metrics["FME"][filter_name] += torch.norm(filter_means - reference_filter_means, dim=1, p=2) / n_samples
@@ -263,14 +263,14 @@ class MetricEvaluator:
         columns = ["Timepoint"]
         for filter_name, filter in self.filters.items():
             columns.append(filter_name)
-        columns_mae_nll = columns.copy()
-        columns_mae_nll.append("reference")
+        columns_mse_nll = columns.copy()
+        columns_mse_nll.append("reference")
 
         for metric in self.metrics_to_calculate:
-            if metric == "MAE":
-                columns_ = columns_mae_nll
+            if metric == "MSE":
+                columns_ = columns_mse_nll
             elif metric == "NLL":
-                columns_ = columns_mae_nll
+                columns_ = columns_mse_nll
             else:
                 columns_ = columns
             df = pd.DataFrame(columns = columns_)
@@ -283,8 +283,8 @@ class MetricEvaluator:
                 for filter_name, filter in self.filters.items():
                     row[filter_name] = self.metrics[metric][filter_name][i].detach().cpu().item()
                 
-                if metric == "MAE":
-                    row["reference"] = self.metrics["MAE"]['reference'][i].detach().cpu().item()
+                if metric == "MSE":
+                    row["reference"] = self.metrics["MSE"]['reference'][i].detach().cpu().item()
 
                 if metric == "NLL":
                     row["reference"] = self.metrics["NLL"]['reference'][i].detach().cpu().item()
