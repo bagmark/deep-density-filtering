@@ -93,7 +93,7 @@ class Normalizer():
             ekf.filter(obs[i], n_obs=obs.shape[1])
             idx = ekf.obs_indices[obs.shape[1]-1]
             m = ekf.m[idx, :].to(obs.device)
-            P = self.import_variance*ekf.P[idx, :, :].to(obs.device)
+            P = _make_pd(self.import_variance*ekf.P[idx, :, :].to(obs.device))
         
             samples, importance_correction = _gaussian_importance(m, P, self.n_samples)
 
@@ -175,7 +175,7 @@ class Normalizer():
             ekf.filter(obs[i], n_obs=obs.shape[1])
             idx = ekf.obs_indices[obs.shape[1]-1]
             m = ekf.m[idx, :].to(obs.device)
-            P = self.import_variance * ekf.P[idx, :, :].to(obs.device)
+            P = _make_pd(self.import_variance * ekf.P[idx, :, :].to(obs.device))
 
             samples, importance_correction = _gaussian_importance(m, P, self.n_samples)
 
@@ -306,3 +306,10 @@ def _gaussian_importance(mean, cov, n_samples):
     importance_correction = mvn.log_prob(samples).view(-1, 1)
 
     return samples, importance_correction
+
+def _make_pd(cov, eps=1e-5):
+    """
+    Symmetrizes cov and adds a small diagonal term to ensure positive definiteness
+    """
+    cov = 0.5 * (cov + cov.t())
+    return cov + eps * torch.eye(cov.shape[0], device=cov.device, dtype=cov.dtype)

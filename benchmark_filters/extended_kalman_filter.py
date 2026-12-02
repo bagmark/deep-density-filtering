@@ -47,7 +47,12 @@ class ExtendedKalmanFilter():
                     K = torch.matmul(torch.matmul(Pm, Hx.t()), torch.linalg.inv(S))
 
                     self.m[k+1,:] = mm + torch.matmul(K, v)
-                    self.P[k+1,:,:] = Pm - torch.matmul(torch.matmul(K, S), K.t())
+
+                    # Joseph form, symmetrized to keep P positive semi-definite
+                    IKH = torch.eye(self.state_dim, device=self.device) - torch.matmul(K, Hx)
+                    HRH = torch.matmul(torch.matmul(Hr, R), Hr.t())
+                    P = torch.matmul(torch.matmul(IKH, Pm), IKH.t()) + torch.matmul(torch.matmul(K, HRH), K.t())
+                    self.P[k+1,:,:] = 0.5 * (P + P.t())
                 else:
                     self.m[k+1,:] = mm
                     self.P[k+1,:,:] = Pm 
