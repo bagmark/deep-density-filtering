@@ -60,7 +60,7 @@ class KalmanFilter():
 
         return values, x.to(device=device)
     
-    def get_filter_means(self, observations, device):
+    def get_filter_means(self, observations, device, x_min=None, x_max=None, n_points=None):
         """ Returns the means of the distributions at all timepoints """
 
         m = self.m[self.obs_indices, :].to(device=device)

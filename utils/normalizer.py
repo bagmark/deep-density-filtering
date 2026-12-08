@@ -34,6 +34,11 @@ class Normalizer():
         elif self.method == "I-G":
             self.importance_mean = params.get("importance_mean", torch.zeros((self.n_obs, self.problem.state_dim)))
 
+        elif self.method == "I-M":
+            self.n_samples = self.params['n_samples']
+            self.history_batch = params.get("history_batch", 8)
+            self.sample_batch = params.get("sample_batch", 1024)
+
         elif self.method == "Quad":
             self.x_min = self.params['x_min']
             self.x_max = self.params['x_max']
@@ -257,6 +262,49 @@ class Normalizer():
         else:
             return lognorm_consts
 
+    def _get_log_nc_i_m(self, log_density, obs, proposal_moments):
+
+        batch_size, n_hist, n = obs.shape
+        m, P = proposal_moments
+        variance = torch.tensor(self.problem.obs_noise_std**2, device=obs.device, dtype=obs.dtype)
+        two_pi = torch.tensor(2 * torch.pi, device=obs.device, dtype=obs.dtype)
+        eye = torch.eye(n, device=obs.device, dtype=obs.dtype)
+
+        gain = torch.linalg.solve(P + variance * eye, P).t()
+        post = P - gain @ P
+        chol_post = torch.linalg.cholesky(0.5 * (post + post.t()))
+        log_const_post = -0.5 * n * two_pi.log() - chol_post.diagonal().log().sum()
+        log_const_lik = -0.5 * n * (two_pi * variance).log()
+
+        lognorm_consts = torch.zeros((batch_size, 1), device=obs.device, dtype=obs.dtype)
+
+        for start in range(0, batch_size, self.history_batch):
+            obs_spec = obs[start:start + self.history_batch]
+            h = obs_spec.shape[0]
+            y = obs_spec[:, -1, :]
+            post_mean = m + (y - m) @ gain.t()
+            log_sum = torch.full((h,), -torch.inf, device=obs.device, dtype=obs.dtype)
+
+            for sample_start in range(0, self.n_samples, self.sample_batch):
+                size = min(self.sample_batch, self.n_samples - sample_start)
+                z = torch.randn((h, size, n), device=obs.device, dtype=obs.dtype)
+                from_post = torch.rand((h, size, 1), device=obs.device) < 0.5
+                x = torch.where(from_post, post_mean[:, None, :] + z @ chol_post.t(), y[:, None, :] + variance.sqrt() * z)
+
+                obs_exp = obs_spec[:, None].expand(h, size, n_hist, n).reshape(h * size, n_hist, n)
+                logfilter = log_density(x.reshape(h * size, n), obs_exp).reshape(h, size)
+
+                log_lik = log_const_lik - 0.5 * (x - y[:, None, :]).square().sum(-1) / variance
+                white = torch.linalg.solve_triangular(chol_post, (x - post_mean[:, None, :]).reshape(-1, n).t(), upper=False).t()
+                log_post = log_const_post - 0.5 * white.square().sum(-1).reshape(h, size)
+
+                weights = logfilter - torch.logaddexp(log_post, log_lik) + torch.log(torch.tensor(2.0, device=obs.device, dtype=obs.dtype))
+                log_sum = torch.logaddexp(log_sum, torch.logsumexp(weights, dim=1))
+
+            lognorm_consts[start:start + h, 0] = log_sum - torch.log(torch.tensor(float(self.n_samples), device=obs.device, dtype=obs.dtype))
+
+        return lognorm_consts
+
     def get_nc(self, density, obs, encode=None, get_fm=False):
         """
         Calculates normalization constant and optionally first moment
@@ -272,12 +320,13 @@ class Normalizer():
         elif self.method == "I-G":
             return self._get_nc_i_g(density, obs, encode, get_fm=get_fm)
 
-    def get_log_nc(self, logdensity, obs, encode=None, get_fm=False):
+    def get_log_nc(self, logdensity, obs, encode=None, get_fm=False, proposal_moments=None):
         """
         Calculates normalization constant in log-version and optionally first moment
         Optimized for high-dimensional problems - used in Log-versions of the filters
         density: callable function representing unnormalized log-density
         obs: (B, l, d')
+        proposal_moments: prediction moments of the observed coordinates (I-M only, no first moment)
         returns: (B, 1) normalization constants
         """
 
@@ -293,6 +342,8 @@ class Normalizer():
             return self._get_log_nc_i_ekf(logdensity, obs, encode, get_fm)
         elif self.method == "I-G":
             return self._get_log_nc_i_g(logdensity, obs, encode, get_fm)
+        elif self.method == "I-M":
+            return self._get_log_nc_i_m(logdensity, obs, proposal_moments)
 
 def _gaussian_importance(mean, cov, n_samples):
     """

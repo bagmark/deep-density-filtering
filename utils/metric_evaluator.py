@@ -17,6 +17,7 @@ from BSDEF.bsdef import BSDEF
 from DSF.dsf import DSF
 from LogBSDEF.logbsdef import LogBSDEF
 from LogDSF.logdsf import LogDSF
+from ELogBSDEF.elogbsdef import ELogBSDEF
 
 class MetricEvaluator:
     def __init__(self, params, filters, reference_filter, problem):
@@ -110,7 +111,7 @@ class MetricEvaluator:
 
             for filter_name, filter in self.filters.items():
  
-                filter_means = filter.get_filter_means(Yi, device=X.device)
+                filter_means = filter.get_filter_means(Yi, X.device, self.min_value_integration, self.max_value_integration, self.points_per_dim)
                 
                 if "MSE" in self.metrics_to_calculate:
                     self.metrics["MSE"][filter_name] += torch.sum((filter_means - states) ** 2, dim=1) / n_samples
@@ -192,7 +193,7 @@ class MetricEvaluator:
             for filter_name, filter in self.filters.items():
                 if isinstance(filter, BSDEF) or isinstance(filter, DSF):
                     filter_consts, filter_means = filter.get_filter_means_and_consts(Yi)
-                elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF):
+                elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF):
                     logfilter_consts, filter_means = filter.get_filter_means_and_logconsts(Yi)
                 else: 
                     filter_means = filter.get_filter_means(Yi, X.device)
@@ -215,7 +216,7 @@ class MetricEvaluator:
                         if isinstance(filter, BSDEF) or isinstance(filter, DSF):
                             filter_values = filter.evaluate_filter_pdf(j, x, Yi, normalized=False) / filter_consts[j]
                             logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
-                        elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF):
+                        elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF):
                             logfilter_values = filter.evaluate_logfilter_pdf(j, x, Yi) 
                             logfilter_values = logfilter_values - logfilter_consts[j]
                         else: 
@@ -234,7 +235,7 @@ class MetricEvaluator:
                         if isinstance(filter, BSDEF) or isinstance(filter, DSF):
                             filter_values = filter.evaluate_filter_pdf(j, x, Yi, normalized=False) / filter_consts[j]
                             logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
-                        elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF):
+                        elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF):
                             logfilter_values = filter.evaluate_logfilter_pdf(j, x, Yi) 
                             logfilter_values = logfilter_values - logfilter_consts[j]
                         else: 

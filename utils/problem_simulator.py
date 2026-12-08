@@ -40,6 +40,33 @@ class ProblemSimulator:
 
         self.Y = self.problem.obs_batch(self.X[:,obs_indices,:]) + torch.randn((self.N_simulations, n_obs, self.meas_dim)) * self.problem.obs_noise_std
     
+    def simulate_moments(self, N_simulations, chunk_size=2048, eig_floor=1e-6):
+        """
+        Unconditional state means and covariances at all times up to the last observation
+        """
+        sums, squares = 0, 0
+        for start in range(0, N_simulations, chunk_size):
+            self.N_simulations = min(chunk_size, N_simulations - start)
+            self._simulate_state_em(self.n_obs)
+            X = self.X.double().transpose(0, 1)
+            sums += X.sum(1)
+            squares += torch.bmm(X.transpose(1, 2), X)
+
+        means = sums / N_simulations
+        covs = (squares - N_simulations * means[:, :, None] * means[:, None, :]) / (N_simulations - 1)
+        covs = 0.5 * (covs + covs.transpose(1, 2))
+
+        m0, P0 = self.problem.get_prior_moments(means.device)
+        means[0] = m0.double()
+        covs[0] = P0.double()
+
+        eye = torch.eye(self.state_dim, dtype=torch.float64, device=means.device)
+        eig = torch.linalg.eigvalsh(covs)
+        floor = eig[:, -1].clamp_min(1e-4) * eig_floor
+        covs += (floor - eig[:, 0]).clamp_min(0)[:, None, None] * eye
+
+        return means, covs
+
     def simulate_state_and_obs(self, N_simulations = 1, n_obs = None, q0 = None):
         if q0 == None:
             q0 = self.problem.sample_p0
