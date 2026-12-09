@@ -1,4 +1,5 @@
 import os
+import math
 
 import pandas as pd
 
@@ -66,7 +67,7 @@ class MetricEvaluator:
         if "NLL" in self.metrics_to_calculate:
             self.metrics["NLL"]['reference'] = torch.zeros(self.n_obs)
 
-        self.smallest_log = torch.tensor(1e-200)
+        self.log_floor = math.log(1e-200) # Log-densities are floored, which caps the NLL
 
         self.logger = getLogger(name='trainer')
 
@@ -179,7 +180,7 @@ class MetricEvaluator:
                 for j in range(self.n_obs):
                     x = states[j].unsqueeze(0)
                     filter_values = self.reference_filter.evaluate_filter_pdf(j, x, X.device)
-                    logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
+                    logfilter_values = torch.log(filter_values).clamp(min=self.log_floor)
 
                     NLLs_reference[j] = - logfilter_values
 
@@ -188,9 +189,12 @@ class MetricEvaluator:
 
             if "KLD" in self.metrics_to_calculate:
                 reference_samples, reference_values = self.reference_filter.sample_filter_densities(Yi, self.mc_samples, X.device)
-                logreference_values = torch.log(torch.maximum(reference_values, self.smallest_log))
+                logreference_values = torch.log(reference_values).clamp(min=self.log_floor)
 
             for filter_name, filter in self.filters.items():
+                # Densities normalized by confined SMC vanish outside the confinement region
+                confined = (isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF)) and filter.normalizer.method == "SMC"
+
                 if isinstance(filter, BSDEF) or isinstance(filter, DSF):
                     filter_consts, filter_means = filter.get_filter_means_and_consts(Yi)
                 elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF):
@@ -215,32 +219,38 @@ class MetricEvaluator:
                         x = reference_samples[j,:,:]
                         if isinstance(filter, BSDEF) or isinstance(filter, DSF):
                             filter_values = filter.evaluate_filter_pdf(j, x, Yi, normalized=False) / filter_consts[j]
-                            logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
+                            logfilter_values = torch.log(filter_values).clamp(min=self.log_floor)
                         elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF):
                             logfilter_values = filter.evaluate_logfilter_pdf(j, x, Yi) 
-                            logfilter_values = logfilter_values - logfilter_consts[j]
+                            logfilter_values = (logfilter_values - logfilter_consts[j]).clamp(min=self.log_floor)
                         else: 
                             filter_values = filter.evaluate_filter_pdf(j, x, X.device)
-                            logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
+                            logfilter_values = torch.log(filter_values).clamp(min=self.log_floor)
 
-
-                        normalised_ref_values = torch.maximum(reference_values[j,:], self.smallest_log)
-                        normalised_ref_values = normalised_ref_values/torch.sum(normalised_ref_values)
-                        
-                        KLDs[j] = torch.maximum(torch.mean(logreference_values[j,:] -  logfilter_values) , self.smallest_log)
+                        if confined: # Only reference samples in the region, reference renormalized to the region
+                            inside = filter.normalizer.in_region(x, Yi[:j+1])
+                            if inside.any():
+                                KLDs[j] = torch.clamp(torch.mean(logreference_values[j, inside] - logfilter_values[inside]) - torch.log(inside.float().mean()), min=0)
+                            else:
+                                KLDs[j] = -self.log_floor
+                        else:
+                            KLDs[j] = torch.clamp(torch.mean(logreference_values[j,:] - logfilter_values), min=0)
 
                     if "NLL" in self.metrics_to_calculate:
                         x = states[j].unsqueeze(0)
 
                         if isinstance(filter, BSDEF) or isinstance(filter, DSF):
                             filter_values = filter.evaluate_filter_pdf(j, x, Yi, normalized=False) / filter_consts[j]
-                            logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
+                            logfilter_values = torch.log(filter_values).clamp(min=self.log_floor)
                         elif isinstance(filter, LogBSDEF) or isinstance(filter, LogDSF) or isinstance(filter, ELogBSDEF):
                             logfilter_values = filter.evaluate_logfilter_pdf(j, x, Yi) 
-                            logfilter_values = logfilter_values - logfilter_consts[j]
+                            logfilter_values = (logfilter_values - logfilter_consts[j]).clamp(min=self.log_floor)
                         else: 
                             filter_values = filter.evaluate_filter_pdf(j, x, X.device)
-                            logfilter_values = torch.log(torch.maximum(filter_values, self.smallest_log))
+                            logfilter_values = torch.log(filter_values).clamp(min=self.log_floor)
+
+                        if confined and not filter.normalizer.in_region(x, Yi[:j+1]).all():
+                            logfilter_values = torch.full_like(logfilter_values, self.log_floor)
 
                         NLLs[j] = - logfilter_values
 

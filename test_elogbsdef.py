@@ -51,11 +51,12 @@ elogbsdef_params = {
 }
 
 normalizer_params = {
-    'method': "I-EKF", # Quad, I-EKF or I-G
-    'x_min': -5, # If quad
-    'x_max': 5, # If quad
-    'n_points': 1000, # If quad
-    'n_samples': 10000, # If Importance
+    'method': "SMC", # Confined tempered SMC
+    'n_particles': 4096,
+    'n_runs': 4, 
+    'tau': 2.0, # Radius of the confinement region
+    'n_moment_paths': 16384, 
+    'moment_steps': 512, 
 }
 
 tester_params = {
@@ -82,6 +83,13 @@ elogbsdef_params = {
     'state_scale': 100.0,
     'condition_center': 5.5,
     'condition_scale': 1.0,
+}
+
+normalizer_params = {
+    'method': "Quad",
+    'x_min': 1,
+    'x_max': 1000,
+    'n_points': 5000,
 }
 
 tester_params["Grid-based"] = True

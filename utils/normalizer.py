@@ -3,6 +3,8 @@ import torch
 from utils.utils import *
 
 from benchmark_filters.extended_kalman_filter import ExtendedKalmanFilter
+from utils.confined_smc import ConfinedSMC
+from utils.problem_simulator import ProblemSimulator
 
 # Class with methods for normalizing densities
 
@@ -38,6 +40,21 @@ class Normalizer():
             self.n_samples = self.params['n_samples']
             self.history_batch = params.get("history_batch", 8)
             self.sample_batch = params.get("sample_batch", 1024)
+
+        elif self.method == "SMC":
+            self.smc = ConfinedSMC(
+                n_particles=params.get("n_particles", 4096),
+                n_runs=params.get("n_runs", 4),
+                tau=params.get("tau", 2.0),
+            )
+
+            # Unconditional moments at the observation times define the confinement region
+            moment_steps = params.get("moment_steps", 512)
+            times = torch.linspace(self.times[0], self.times[-1], self.n_obs*moment_steps + 1)
+            obs_indices = torch.arange(moment_steps, len(times), moment_steps)
+            simulator = ProblemSimulator(self.problem, times, obs_indices)
+            means, covs = simulator.simulate_moments(params.get("n_moment_paths", 16384), chunk_size=params.get("moment_chunk_size", 256))
+            self.moment_means, self.moment_covs = means[obs_indices], covs[obs_indices]
 
         elif self.method == "Quad":
             self.x_min = self.params['x_min']
@@ -305,6 +322,56 @@ class Normalizer():
 
         return lognorm_consts
 
+    def _get_log_nc_smc(self, log_density, obs, get_fm=False):
+        """
+        Confined tempered SMC, the region is the unconditional Gaussian at the current time conditioned on the latest observation
+        Integrals and means are over the region
+        """
+        batch_size = obs.shape[0]
+        lognorm_consts = torch.zeros((batch_size, 1), device=obs.device, dtype=obs.dtype)
+        means = torch.zeros((batch_size, self.state_dim), device=obs.device, dtype=obs.dtype)
+
+        for i in range(batch_size):
+            mean, chol = self.region(obs[i])
+
+            def log_target(x):
+                obs_exp = obs[i].unsqueeze(0).expand(x.shape[0], -1, -1)
+                return log_density(x.to(obs.dtype), obs_exp).view(-1).double()
+
+            log_z, filter_mean = self.smc.estimate(log_target, mean, chol)
+            lognorm_consts[i, 0] = log_z
+            means[i, :] = filter_mean
+
+        if get_fm:
+            return lognorm_consts, means
+        else:
+            return lognorm_consts
+
+    def region(self, obs):
+        """
+        Center and Cholesky factor of the SMC confinement region for one history
+        obs: (l, d')
+        """
+        m = self.moment_means[obs.shape[0] - 1].to(obs.device)
+        P = self.moment_covs[obs.shape[0] - 1].to(obs.device)
+        R, H, _ = self.problem.get_ekf_update_params(m.to(obs.dtype), None)
+        R, H = R.to(obs.device, torch.float64), H.to(obs.device, torch.float64)
+
+        gain = torch.linalg.solve(H @ P @ H.t() + R, H @ P).t()
+        rem = torch.eye(self.state_dim, device=obs.device, dtype=torch.float64) - gain @ H
+        post = rem @ P @ rem.t() + gain @ R @ gain.t()
+        return m + gain @ (obs[-1].double() - H @ m), torch.linalg.cholesky(0.5 * (post + post.t()))
+
+    def in_region(self, x, obs):
+        """
+        Whether the points lie in the SMC confinement region of the history
+        x: (B, d), obs: (l, d')
+        returns: (B,) boolean
+        """
+        mean, chol = self.region(obs)
+        z = torch.linalg.solve_triangular(chol, (x.double() - mean).t(), upper=False)
+        return z.square().sum(0) <= self.state_dim * self.smc.tau**2
+
     def get_nc(self, density, obs, encode=None, get_fm=False):
         """
         Calculates normalization constant and optionally first moment
@@ -343,7 +410,9 @@ class Normalizer():
         elif self.method == "I-G":
             return self._get_log_nc_i_g(logdensity, obs, encode, get_fm)
         elif self.method == "I-M":
-            return self._get_log_nc_i_m(logdensity, obs, proposal_moments)
+            return self._get_log_nc_i_m(logdensity, obs, proposal_moments) # No fm calculation for I-M
+        elif self.method == "SMC":
+            return self._get_log_nc_smc(logdensity, obs, get_fm)
 
 def _gaussian_importance(mean, cov, n_samples):
     """
