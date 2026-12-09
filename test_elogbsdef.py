@@ -18,6 +18,7 @@ from benchmark_filters.extended_kalman_filter import ExtendedKalmanFilter
 from benchmark_filters.ensemble_kalman_filter import EnsembleKalmanFilter
 from benchmark_filters.localized_ensemble_kalman_filter import LocalizedEnsembleKalmanFilter
 from benchmark_filters.local_particle_filter import LocalParticleFilter
+from benchmark_filters.ensemble_score_filter import EnsembleScoreFilter
 
 from utils.metric_evaluator import MetricEvaluator
 
@@ -70,6 +71,8 @@ tester_params = {
     "MC samples": 1 * 10 ** 3 # grid-free evaluation
 }
 
+ensf_params = {} # Defaults are the Lorenz settings
+
 '''
 # Comment out for Schlogel: FCN potential, metrics by quadrature
 problem = Schlogel()
@@ -96,6 +99,16 @@ tester_params["Grid-based"] = True
 tester_params["metrics"] = ["MSE", "FME", "KLD"] # NLL requires grid-free evaluation
 tester_params["Integration range"] = [1, 1000]
 tester_params["Integration points"] = 5000
+
+ensf_params = {
+    'reverse_steps': 2000,
+    'eps_alpha': 0.0,
+    'eps_beta': 0.0,
+    'time_grid': "logit",
+    'score_clip': None,
+    'state_bounds': (0.1, None),
+    'bound_reverse': True,
+}
 '''
 
 logger_params = {
@@ -118,11 +131,13 @@ reference_name = "pf_100000"
 pf_1000 = ParticleFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 1000)
 ekf = ExtendedKalmanFilter(problem, timepoints_benchmarks, obs_indices_benchmarks)
 enkf_100 = EnsembleKalmanFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 100)
+ensf_1000 = EnsembleScoreFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 1000, **ensf_params)
 
 benchmark_filters = {
     "pf_1000": pf_1000,
     "ekf": ekf,
-    "enkf_100": enkf_100
+    "enkf_100": enkf_100,
+    "ensf_1000": ensf_1000
 }
 
 ### Specifications end ###

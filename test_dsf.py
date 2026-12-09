@@ -17,6 +17,7 @@ from benchmark_filters.extended_kalman_filter import ExtendedKalmanFilter
 from benchmark_filters.ensemble_kalman_filter import EnsembleKalmanFilter
 from benchmark_filters.localized_ensemble_kalman_filter import LocalizedEnsembleKalmanFilter
 from benchmark_filters.local_particle_filter import LocalParticleFilter
+from benchmark_filters.ensemble_score_filter import EnsembleScoreFilter
 
 from utils.metric_evaluator import MetricEvaluator
 
