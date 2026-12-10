@@ -5,6 +5,9 @@ import torch.nn as nn
 
 from benchmark_filters.ensemble_kalman_filter import EnsembleKalmanFilter
 
+# GaussianFourierProjection and ScoreNet are adapted from https://github.com/zezhongzhang/Score-based-Filter
+# MIT License, Copyright (c) 2023 zezhongzhang
+
 class GaussianFourierProjection(nn.Module):
     """ Fixed random Fourier features of the pseudo-time """
     def __init__(self, embed_dim, scale=30.0):

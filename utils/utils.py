@@ -1,5 +1,6 @@
 
-""" Logging code by POMO: https://github.com/yd-kwon/POMO"""
+# Logging code by POMO: https://github.com/yd-kwon/POMO
+# MIT License, Copyright (c) 2021 Yeong-Dae Kwon
 
 import sys
 import os

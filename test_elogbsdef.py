@@ -155,6 +155,12 @@ benchmark_filters = {
     "sf_1000": sf_1000
 }
 
+'''
+# Comment out for Lorenz-96: localized filters
+benchmark_filters["lenkf_1000"] = LocalizedEnsembleKalmanFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 1000, localization_radius=None, inflation=1.0)
+benchmark_filters["lpf_1000"] = LocalParticleFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 1000, localization_radius=2.0, alpha=1.0)
+'''
+
 ### Specifications end ###
 #########################################################################################
 
