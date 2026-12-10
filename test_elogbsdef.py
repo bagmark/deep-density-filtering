@@ -19,6 +19,7 @@ from benchmark_filters.ensemble_kalman_filter import EnsembleKalmanFilter
 from benchmark_filters.localized_ensemble_kalman_filter import LocalizedEnsembleKalmanFilter
 from benchmark_filters.local_particle_filter import LocalParticleFilter
 from benchmark_filters.ensemble_score_filter import EnsembleScoreFilter
+from benchmark_filters.score_based_filter import ScoreBasedFilter
 
 from utils.metric_evaluator import MetricEvaluator
 
@@ -72,6 +73,7 @@ tester_params = {
 }
 
 ensf_params = {} # Defaults are the Lorenz settings
+sf_params = {} # Defaults are the Lorenz settings
 
 '''
 # Comment out for Schlogel: FCN potential, metrics by quadrature
@@ -109,6 +111,17 @@ ensf_params = {
     'state_bounds': (0.1, None),
     'bound_reverse': True,
 }
+
+sf_params = {
+    'score_norm_clip': None,
+    'state_bounds': None,
+    'likelihood_floor': 0.1,
+    'state_center': 250.0,
+    'state_scale': 100.0,
+    'initial_ensemble': "prior",
+    'terminal': "moment_matched",
+    'lr_milestones': ((2500, 3e-5), (4000, 1e-5)),
+}
 '''
 
 logger_params = {
@@ -132,12 +145,14 @@ pf_1000 = ParticleFilter(problem, timepoints_benchmarks, obs_indices_benchmarks,
 ekf = ExtendedKalmanFilter(problem, timepoints_benchmarks, obs_indices_benchmarks)
 enkf_100 = EnsembleKalmanFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 100)
 ensf_1000 = EnsembleScoreFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 1000, **ensf_params)
+sf_1000 = ScoreBasedFilter(problem, timepoints_benchmarks, obs_indices_benchmarks, 1000, **sf_params) # Online training, slow
 
 benchmark_filters = {
     "pf_1000": pf_1000,
     "ekf": ekf,
     "enkf_100": enkf_100,
-    "ensf_1000": ensf_1000
+    "ensf_1000": ensf_1000,
+    "sf_1000": sf_1000
 }
 
 ### Specifications end ###
