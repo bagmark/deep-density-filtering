@@ -25,7 +25,7 @@ class Normalizer():
         self.encode_all_first = params.get('encode_all_first', False)
 
         if (self.method == "I-EKF") or (self.method == "I-G"):
-            self.import_variance = params.get("importance_variance", 5)
+            self.import_variance = params.get("importance_variance", 1)
             self.n_samples = self.params['n_samples']
 
         if self.method == "I-EKF":
