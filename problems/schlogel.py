@@ -151,7 +151,7 @@ class Schlogel(Problem):
         log_weights = stacked - torch.logsumexp(stacked, dim=1, keepdim=True)  # normalized log weights
         weights = torch.exp(log_weights)  # (B, 2)
 
-        return weights[:, 0:1] * grad1 + weights[:, 1:2] * grad2  # weighted sum
+        return (weights[:, 0:1] * grad1 + weights[:, 1:2] * grad2) * self.p0(x)  # weighted sum
     
     
     def log_p0_grad(self, x):
