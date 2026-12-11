@@ -91,7 +91,7 @@ class ExtendedKalmanFilter():
 
         with torch.no_grad():
             mvn = torch.distributions.multivariate_normal.MultivariateNormal(loc=m, covariance_matrix=P)
-            predictions = torch.exp(mvn.log_prob(x.to(self.device)))
+            predictions = torch.exp(mvn.log_prob(x.to(self.device)).double())
 
         return predictions.to(device=device)
     
@@ -99,7 +99,7 @@ class ExtendedKalmanFilter():
         """ Returns samples from the filter at all timepoints"""
 
         samples = torch.zeros((len(self.obs_indices), n_samples, self.state_dim), device=self.device)
-        values = torch.zeros((len(self.obs_indices), n_samples), device=self.device)
+        values = torch.zeros((len(self.obs_indices), n_samples), device=self.device, dtype=torch.float64)
 
         for i in range(len(self.obs_indices)):
             idx = self.obs_indices[i]
@@ -109,7 +109,7 @@ class ExtendedKalmanFilter():
 
             mvn = torch.distributions.multivariate_normal.MultivariateNormal(loc=m, covariance_matrix=P)
             samples[i,:,:] = mvn.sample((n_samples,))
-            values[i,:] = torch.exp(mvn.log_prob(samples[i, :, :]))
+            values[i,:] = torch.exp(mvn.log_prob(samples[i, :, :]).double())
 
         return samples.to(device), values.to(device)
     
