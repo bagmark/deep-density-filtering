@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+type: software
+title: "deep-density-filtering"
+message: "If you use this software, please cite it using the metadata below."
+authors:
+  - given-names: "Kasper"
+    family-names: "Bågmark"
+    orcid: "https://orcid.org/0000-0002-9779-4761"
+  - given-names: "Filip"
+    family-names: "Rydin"
+    orcid: "https://orcid.org/0009-0002-4311-0771"
+repository-code: "https://github.com/bagmark/deep-density-filtering"
+license: MIT
