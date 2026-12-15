@@ -82,16 +82,18 @@ class LogBSDEFTrainer():
         batch_size_obs = self.batch_size_obs
         thin_out_factor = batch_size // batch_size_obs
 
-        if (self.problem.identifier == "schlogel") or (self.problem.identifier == "L96_4"):
-            q0 = self.problem.sample_q0
-        else:
-            q0 = self.problem.sample_p0
+        use_q0 = self.problem.identifier in ("schlogel", "L96_4")
+        q0 = self.problem.sample_q0 if use_q0 else self.problem.sample_p0
 
         X, obs, deltaW = self.simulator.simulate_state_and_obs(batch_size, self.model.n_obs + 1, q0)
 
-        # Want X and obs independent -> Shuffle obs
-        perm = torch.randperm(X.shape[0])
-        obs = obs[perm[:batch_size_obs], :, :]  # Thin observations
+        if use_q0:
+            # Observations must start from p0, simulate them separately
+            _, obs, _ = self.simulator.simulate_state_and_obs(batch_size_obs, self.model.n_obs + 1)
+        else:
+            # Want X and obs independent, shuffle obs
+            perm = torch.randperm(X.shape[0])
+            obs = obs[perm[:batch_size_obs], :, :]  # Thin observations
 
         # Only need relevant snippet
         start_time = torch.where(self.simulator.times == self.model.times[0])[0]
