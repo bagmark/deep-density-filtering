@@ -233,7 +233,7 @@ class LogDSFTrainer():
 
                     # Deep Splitting (log version)
                     val  = pred - loglikelihood + log_norm_consts 
-                    grad = pred_grad - loglikelihood_grad + log_norm_consts
+                    grad = pred_grad - loglikelihood_grad
 
                     Ff = self.problem.log_dsf_f(X, val, grad)
                     labels_chunk = (val + Ff * self.deltat)
